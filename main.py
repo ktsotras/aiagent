@@ -3,13 +3,13 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 from prompts import *
-from call_function import available_functions
+from call_function import *
 
 def main():
     load_dotenv()
 
     args = []
-    verbose = "-verbose" in sys.argv
+    verbose = "--verbose" in sys.argv
     for arg in sys.argv[1:]:
         if not arg.startswith("--"):
             args.append(arg)
@@ -50,9 +50,15 @@ def generate_content(client, messages, verbose):
     if not response.function_calls:
         print("Response:")
         print(response.text)
+        return
     
     for function_call in response.function_calls:
-        print(f"Calling function: {function_call.name}({function_call.args})")
+        function_call_result = call_function(function_call, verbose)
+        
+        if function_call_result.parts[0].function_response.response is None:
+            raise Exception(f"No function response for {function_call}")
+        if verbose:
+            print(f"-> {function_call_result.parts[0].function_response.response}")
     
 
 if __name__ == "__main__":
