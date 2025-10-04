@@ -31,8 +31,15 @@ def main():
     messages = [
         types.Content(role="user", parts=[types.Part(text=user_prompt)]),
     ]
-
-    generate_content(client, messages, verbose)
+    for i in range(20):
+        try:
+            result = generate_content(client, messages, verbose)
+            if result:
+                print("Final response:")
+                print(result)
+                break
+        except Exception as e:
+            print(f"some error occured: {e}")
         
 def generate_content(client, messages, verbose):
     response = client.models.generate_content(
@@ -46,12 +53,15 @@ def generate_content(client, messages, verbose):
     if verbose:
         print(f"Prompt tokens: {response.usage_metadata.prompt_token_count}")
         print(f"Response tokens: {response.usage_metadata.candidates_token_count}")
+    
+    if response.candidates:
+        for candiate in response.candidates:
+            messages.append(candiate.content)
 
     if not response.function_calls:
-        print("Response:")
-        print(response.text)
-        return
+        return response.text
     
+    function_responses = []
     for function_call in response.function_calls:
         function_call_result = call_function(function_call, verbose)
         
@@ -59,6 +69,15 @@ def generate_content(client, messages, verbose):
             raise Exception(f"No function response for {function_call}")
         if verbose:
             print(f"-> {function_call_result.parts[0].function_response.response}")
+
+        function_responses.append(function_call_result.parts[0])
+
+    if not function_responses:
+        raise Exception("no function reponses generated, exiting.")
+    
+    messages.append(types.Content(role="user", parts=function_responses))
+        
+    #return response
     
 
 if __name__ == "__main__":
